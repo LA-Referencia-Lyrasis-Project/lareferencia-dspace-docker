@@ -6,5 +6,6 @@ local.cfg
 .lock_installed
 .lock_in_progress
 .docker-build
+/.dspace-themes/
 migration
 *.sql

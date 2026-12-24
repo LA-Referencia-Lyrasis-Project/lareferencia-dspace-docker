@@ -8,6 +8,7 @@ LOCK_MIGRATE=".lock_migrated"
 LOCK_IN_PROGRESS=".lock_in_progress"
 COMPOSE_FILE="docker-compose.prod.yml"
 DOCKER_BUILD_DIR=".docker-build"
+FRONTEND_THEME_SCRIPT="$(dirname "${BASH_SOURCE[0]}")/scripts/frontend-theme.py"
 CURRENT_ACTION=""
 TARGET="all"
 
@@ -223,7 +224,6 @@ require_env() {
 clone_repositories() {
     echo "======= Cloning Repositories ======="
     local backend_target="${DSPACE_BACKEND_TAG:-main}"
-    local frontend_target="${DSPACE_FRONTEND_TAG:-main}"
     require_env DSPACE_BACKEND_REPO DSPACE_FRONTEND_REPO
 
     if [ ! -d "DSpace" ]; then
@@ -233,12 +233,28 @@ clone_repositories() {
         echo "DSpace directory already exists. Skipping clone."
     fi
 
-    if [ ! -d "dspace-angular" ]; then
-        echo "Cloning frontend from: $DSPACE_FRONTEND_REPO (Target: $frontend_target)"
-        git clone -b "$frontend_target" "$DSPACE_FRONTEND_REPO" dspace-angular
+    clone_frontend
+}
+
+clone_frontend() {
+    local target="${DSPACE_FRONTEND_TAG:-main}"
+    if [ ! -d dspace-angular ]; then
+        require_env DSPACE_FRONTEND_REPO
+        echo "Cloning frontend (target: $target)"
+        git clone -b "$target" -- "$DSPACE_FRONTEND_REPO" dspace-angular
     else
         echo "dspace-angular directory already exists. Skipping clone."
     fi
+}
+
+apply_frontend_theme() {
+    require_env DSPACE_FRONTEND_THEME_REPO
+    if [ -f "$LOCK_IN_PROGRESS" ]; then
+        echo "Error: finish the active deployment action before applying a theme."
+        exit 1
+    fi
+    clone_frontend
+    python3 "$FRONTEND_THEME_SCRIPT" apply "$DSPACE_FRONTEND_THEME_REPO"
 }
 
 ensure_clean_git_repo() {
@@ -275,6 +291,21 @@ checkout_git_target() {
     fi
 }
 
+update_frontend_repository() (
+    local checkout
+    if [ -f .dspace-themes/applied.json ]; then
+        checkout="$(python3 "$FRONTEND_THEME_SCRIPT" detach)"
+        trap 'status=$?; if [ "$status" -ne 0 ]; then python3 "$FRONTEND_THEME_SCRIPT" restore "$checkout"; fi' EXIT
+    fi
+
+    checkout_git_target "dspace-angular" "Frontend" "$1"
+
+    if [ -n "${checkout:-}" ]; then
+        python3 "$FRONTEND_THEME_SCRIPT" restore "$checkout"
+        trap - EXIT
+    fi
+)
+
 update_repositories() {
     local target="${1:-all}"
     echo "======= Updating Repositories (Git Fetch & Checkout) ======="
@@ -292,7 +323,7 @@ update_repositories() {
 
     if [ "$target" = "all" ] || [ "$target" = "frontend" ]; then
         if [ -d "dspace-angular" ]; then
-            checkout_git_target "dspace-angular" "Frontend" "$frontend_target"
+            update_frontend_repository "$frontend_target"
         else
             echo "Error: dspace-angular directory not found."
             exit 1
@@ -382,9 +413,13 @@ patch_dockerfiles() {
     fi
 
     if [ "$target" = "all" ] || [ "$target" = "frontend" ]; then
+        local translation_source=""
         if [ ! -f dspace-angular/Dockerfile ]; then
             echo "Error: dspace-angular/Dockerfile not found."
             exit 1
+        fi
+        if [ -f .dspace-themes/applied.json ]; then
+            translation_source="$(python3 "$FRONTEND_THEME_SCRIPT" translation-source)"
         fi
 
         sed \
@@ -395,13 +430,29 @@ patch_dockerfiles() {
             -e '/# --- Native SSR Production Configuration (dspace-docker-deploy) ---/,$d' \
             dspace-angular/Dockerfile > "$DOCKER_BUILD_DIR/dspace-angular.Dockerfile"
 
+        {
+            if [ -f dspace-angular/.dockerignore ]; then
+                cat dspace-angular/.dockerignore
+            fi
+            printf '\n# Angular CLI disk cache\n.angular\n'
+        } > "$DOCKER_BUILD_DIR/dspace-angular.Dockerfile.dockerignore"
+
         cat <<'EOF' >> "$DOCKER_BUILD_DIR/dspace-angular.Dockerfile"
 
 # --- Native SSR Production Configuration (dspace-docker-deploy) ---
 ENV NODE_ENV=production
+EOF
 
-# Força o limite de memória explicitamente para o processo de build do Angular
-RUN NODE_OPTIONS="--max_old_space_size=4096" npm run build:prod
+        if [ -n "$translation_source" ]; then
+            printf '\nRUN npm run merge-i18n -- -s %s\n' "$translation_source" \
+                >> "$DOCKER_BUILD_DIR/dspace-angular.Dockerfile"
+        fi
+
+        cat <<'EOF' >> "$DOCKER_BUILD_DIR/dspace-angular.Dockerfile"
+
+# Disable the Angular disk cache so it is not written into the image layer.
+RUN ./node_modules/.bin/ng cache disable \
+    && NODE_OPTIONS="--max_old_space_size=4096" npm run build:prod
 
 CMD ["npm", "run", "serve:ssr"]
 EOF
@@ -595,7 +646,7 @@ health_check() {
 
 show_help() {
     local exit_code="${1:-1}"
-    echo "Usage: $0 {install|migrate|update|rebuild|restart|start|stop|health|clean-migration|help} [backend|frontend]"
+    echo "Usage: $0 {install|migrate|update|rebuild|restart|start|stop|apply-theme|health|clean-migration|help} [backend|frontend]"
     echo
     echo "Commands:"
     echo "  install   Clone repositories and install a clean environment (Runs once)"
@@ -607,6 +658,7 @@ show_help() {
     echo "  stop [backend|frontend]     Stop running containers"
     echo "           Without a component, these commands act on the full environment."
     echo "  health    Check whether Solr, DB, Server, and UI are healthy"
+    echo "  apply-theme  Download or update the external Git theme and register it in the frontend"
     echo "  clean-migration  Remove temporary migration files after a successful migration"
     echo "  help      Show this help message"
     exit "$exit_code"
@@ -623,6 +675,12 @@ fi
 load_env
 
 case "$1" in
+    apply-theme)
+        if [ "$#" -ne 1 ]; then
+            show_help 1
+        fi
+        apply_frontend_theme
+        ;;
     install)
         check_locks
         start_guarded_action "install"
