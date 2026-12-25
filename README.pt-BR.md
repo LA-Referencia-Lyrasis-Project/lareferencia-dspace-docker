@@ -188,12 +188,14 @@ Para configurar um favicon, inclua-o em `assets/images/favicons/` com o nome
 ./dspace.sh rebuild frontend
 ```
 
-O primeiro comando usa Python 3.9 ou superior. Ele baixa ou atualiza o
-checkout em `.dspace-themes/`, copia o tema para `dspace-angular/src/themes/`
-e o define como tema global nas configurações YAML. A cópia inclui o tema no
-contexto de build do Docker. Faça alterações no repositório do tema e execute
-esses comandos novamente para publicá-las. O comando `update frontend`
-reaplica o tema já baixado depois de atualizar o código do DSpace.
+O primeiro comando usa Python 3.9 ou superior. Ele baixa o tema para
+`.dspace-themes/`, copia os arquivos para `dspace-angular/src/themes/` e
+define o tema global nas configurações YAML. Nas próximas execuções,
+`apply-theme` só informa que o tema já está instalado.
+
+Para personalizar o tema, edite a cópia em
+`dspace-angular/src/themes/<nome-do-tema>/` e execute
+`./dspace.sh rebuild frontend`. O build usa os arquivos locais do tema.
 
 O script gera Dockerfiles ajustados em `.docker-build/` em vez de editar diretamente os repositórios upstream clonados.
 

@@ -174,6 +174,21 @@ Use `-c` solo cuando el core de destino pueda limpiarse antes de la importación
 
 Los comandos `update`, `rebuild`, `restart`, `start` y `stop` aceptan opcionalmente `backend` (Java/DSpace) o `frontend` (Angular). Sin ese parámetro, siguen operando en todo el entorno. Por ejemplo, `./dspace.sh update frontend` actualiza y reconstruye solo el frontend, sin ejecutar la construcción Maven del backend.
 
+### Tema externo del frontend
+
+Defina `DSPACE_FRONTEND_THEME_REPO` en `.env` con la URL Git del tema. La raíz del repositorio debe contener `eager-theme-components.ts`, `lazy-listable-components.ts` y `styles/theme.scss`. Use el nombre del tema como nombre del repositorio, con letras minúsculas, números, guiones o guiones bajos. Para registrar un favicon durante la instalación, coloque `favicon.png`, `favicon.svg` o `favicon.ico` en `assets/images/favicons/`.
+
+Ejecute los siguientes comandos desde la raíz del proyecto Docker.
+
+```bash
+./dspace.sh apply-theme
+./dspace.sh rebuild frontend
+```
+
+`apply-theme` requiere Python 3.9 o superior. Descarga el tema en `.dspace-themes/`, copia los archivos a `dspace-angular/src/themes/` y establece el tema predeterminado en la configuración YAML del frontend. En las siguientes ejecuciones muestra `<nombre-del-tema> is already installed.`
+
+Para personalizar el tema, edite la copia local en `dspace-angular/src/themes/<nombre-del-tema>/` y ejecute `./dspace.sh rebuild frontend`. La compilación usa los archivos locales del tema, incluidas las traducciones.
+
 El script genera Dockerfiles ajustados en `.docker-build/` en lugar de editar directamente los repositorios upstream clonados.
 
 ---

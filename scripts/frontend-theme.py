@@ -269,7 +269,11 @@ def main():
     with (CACHE / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if action == "apply":
-            install(download(args[0]))
+            if STATE.is_file():
+                state = json.loads(STATE.read_text())
+                print(f"{Path(state['checkout']).name} is already installed.")
+            else:
+                install(download(args[0]))
         elif action == "detach":
             detach()
         elif action == "restore":
