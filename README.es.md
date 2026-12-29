@@ -189,6 +189,15 @@ Ejecute los siguientes comandos desde la raíz del proyecto Docker.
 
 Para personalizar el tema, edite la copia local en `dspace-angular/src/themes/<nombre-del-tema>/` y ejecute `./dspace.sh rebuild frontend`. La compilación usa los archivos locales del tema, incluidas las traducciones.
 
+Para descargar y aplicar la versión más reciente del repositorio configurado en `DSPACE_FRONTEND_THEME_REPO`, ejecute:
+
+```bash
+./dspace.sh update-theme
+./dspace.sh rebuild frontend
+```
+
+El primer comando actualiza los archivos locales y el registro del tema; el segundo recompila y recrea el contenedor. Si la copia instalada del tema o los archivos de registro tienen cambios locales, la actualización se detiene. Guarde esos cambios en el repositorio del tema y restaure la versión instalada antes de volver a ejecutar el comando.
+
 El script genera Dockerfiles ajustados en `.docker-build/` en lugar de editar directamente los repositorios upstream clonados.
 
 ---

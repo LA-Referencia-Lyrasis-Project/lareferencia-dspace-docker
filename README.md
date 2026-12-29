@@ -193,6 +193,15 @@ From the Docker project root, run the following commands.
 
 To customize the theme, edit the local copy at `dspace-angular/src/themes/<theme-name>/` and run `./dspace.sh rebuild frontend`. The build uses the local theme files, including the translations.
 
+To download and apply the latest version from `DSPACE_FRONTEND_THEME_REPO`, run:
+
+```bash
+./dspace.sh update-theme
+./dspace.sh rebuild frontend
+```
+
+The first command updates the local theme and its registration; the second rebuilds and recreates the frontend container. The update stops if the installed theme or its registration files have local changes. Save those changes in the theme repository and restore the installed version before running the command again.
+
 The script generates Dockerfile overrides in `.docker-build/` instead of editing the cloned upstream repositories in place.
 
 ---

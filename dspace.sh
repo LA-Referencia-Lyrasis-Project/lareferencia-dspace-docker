@@ -259,6 +259,16 @@ apply_frontend_theme() {
     python3 "$FRONTEND_THEME_SCRIPT" apply "${DSPACE_FRONTEND_THEME_REPO:-}"
 }
 
+update_frontend_theme() {
+    if [ -f "$LOCK_IN_PROGRESS" ]; then
+        echo "Error: finish the active deployment action before updating a theme."
+        exit 1
+    fi
+    require_env DSPACE_FRONTEND_THEME_REPO
+    python3 "$FRONTEND_THEME_SCRIPT" update "$DSPACE_FRONTEND_THEME_REPO"
+    echo "Run './dspace.sh rebuild frontend' to deploy the updated theme."
+}
+
 ensure_clean_git_repo() {
     local repo_dir="$1"
     local repo_label="$2"
@@ -452,8 +462,10 @@ EOF
 
         cat <<'EOF' >> "$DOCKER_BUILD_DIR/dspace-angular.Dockerfile"
 
-# Disable the Angular disk cache so it is not written into the image layer.
-RUN ./node_modules/.bin/ng cache disable \
+# Keep Angular's incremental cache in BuildKit, outside the image layers.
+RUN --mount=type=cache,id=dspace-angular-build-cache,target=/app/.angular/cache,sharing=locked \
+    ./node_modules/.bin/ng cache enable \
+    && node -e 'const fs = require("fs"); const config = JSON.parse(fs.readFileSync("angular.json")); config.cli.cache.environment = "all"; fs.writeFileSync("angular.json", JSON.stringify(config, null, 2) + "\n")' \
     && NODE_OPTIONS="--max_old_space_size=4096" npm run build:prod
 
 CMD ["npm", "run", "serve:ssr"]
@@ -648,7 +660,7 @@ health_check() {
 
 show_help() {
     local exit_code="${1:-1}"
-    echo "Usage: $0 {install|migrate|update|rebuild|restart|start|stop|apply-theme|health|clean-migration|help} [backend|frontend]"
+    echo "Usage: $0 {install|migrate|update|rebuild|restart|start|stop|apply-theme|update-theme|health|clean-migration|help} [backend|frontend]"
     echo
     echo "Commands:"
     echo "  install   Clone repositories and install a clean environment (Runs once)"
@@ -661,6 +673,7 @@ show_help() {
     echo "           Without a component, these commands act on the full environment."
     echo "  health    Check whether Solr, DB, Server, and UI are healthy"
     echo "  apply-theme  Install the external Git theme in the frontend (runs once)"
+    echo "  update-theme Download and apply the latest external Git theme"
     echo "  clean-migration  Remove temporary migration files after a successful migration"
     echo "  help      Show this help message"
     exit "$exit_code"
@@ -682,6 +695,12 @@ case "$1" in
             show_help 1
         fi
         apply_frontend_theme
+        ;;
+    update-theme)
+        if [ "$#" -ne 1 ]; then
+            show_help 1
+        fi
+        update_frontend_theme
         ;;
     install)
         check_locks

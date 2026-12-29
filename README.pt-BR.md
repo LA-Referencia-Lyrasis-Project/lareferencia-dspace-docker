@@ -197,6 +197,25 @@ Para personalizar o tema, edite a cópia em
 `dspace-angular/src/themes/<nome-do-tema>/` e execute
 `./dspace.sh rebuild frontend`. O build usa os arquivos locais do tema.
 
+Para baixar e aplicar a versão mais recente do repositório configurado em
+`DSPACE_FRONTEND_THEME_REPO`, execute:
+
+```bash
+./dspace.sh update-theme
+./dspace.sh rebuild frontend
+```
+
+O primeiro comando atualiza os arquivos locais e o registro do tema; o segundo
+reconstrói e recria o contêiner. Se a cópia instalada do tema ou os arquivos
+de registro tiverem alterações locais, a atualização é interrompida. Salve
+essas alterações no repositório do tema e restaure a versão instalada antes
+de executar o comando novamente.
+
+O frontend usa um cache persistente do Angular no BuildKit para acelerar
+recompilações. O primeiro build preenche esse cache; os seguintes podem
+reutilizá-lo quando houver alterações no código ou no tema. O cache ocupa
+espaço no armazenamento do builder e não é incluído na imagem produzida.
+
 O script gera Dockerfiles ajustados em `.docker-build/` em vez de editar diretamente os repositórios upstream clonados.
 
 ---

@@ -274,6 +274,11 @@ def main():
                 print(f"{Path(state['checkout']).name} is already installed.")
             else:
                 install(download(args[0]))
+        elif action == "update":
+            if not STATE.is_file():
+                raise ValueError("No theme is installed. Run apply-theme first.")
+            installed()
+            install(download(args[0]))
         elif action == "detach":
             detach()
         elif action == "restore":
