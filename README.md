@@ -180,7 +180,7 @@ The `update`, `rebuild`, `restart`, `start`, and `stop` commands optionally acce
 
 ### External frontend theme
 
-Set `DSPACE_FRONTEND_THEME_REPO` in `.env` to the theme's Git URL. The repository root must contain `eager-theme-components.ts`, `lazy-listable-components.ts`, and `styles/theme.scss`. Use the theme name as the repository name, with lowercase letters, digits, hyphens, or underscores. To register a favicon during installation, place `favicon.png`, `favicon.svg`, or `favicon.ico` in `assets/images/favicons/`.
+Set `DSPACE_FRONTEND_THEME_REPO` in `.env` to the theme's Git URL or a local directory path (absolute or relative to the project root). The directory or repository root must contain `eager-theme-components.ts`, `lazy-listable-components.ts`, and `styles/theme.scss`. Use the theme name as the directory or repository name, with lowercase letters, digits, hyphens, or underscores. To register a favicon during installation, place `favicon.png`, `favicon.svg`, or `favicon.ico` in `assets/images/favicons/`.
 
 From the Docker project root, run the following commands.
 
@@ -189,18 +189,18 @@ From the Docker project root, run the following commands.
 ./dspace.sh rebuild frontend
 ```
 
-`apply-theme` requires Python 3.9 or later. It downloads the theme into `.dspace-themes/`, copies the files into `dspace-angular/src/themes/`, and sets the default theme in the frontend YAML configuration. Subsequent runs print `<theme-name> is already installed.`
+`apply-theme` requires Python 3.9 or later. It validates the source, downloads Git themes into `.dspace-themes/`, copies the files into `dspace-angular/src/themes/`, and sets the default theme in the frontend YAML configuration. Subsequent runs print `<theme-name> is already installed.`
 
 To customize the theme, edit the local copy at `dspace-angular/src/themes/<theme-name>/` and run `./dspace.sh rebuild frontend`. The build uses the local theme files, including the translations.
 
-To download and apply the latest version from `DSPACE_FRONTEND_THEME_REPO`, run:
+To apply the current contents of `DSPACE_FRONTEND_THEME_REPO`, run:
 
 ```bash
 ./dspace.sh update-theme
 ./dspace.sh rebuild frontend
 ```
 
-The first command updates the local theme and its registration; the second rebuilds and recreates the frontend container. The update stops if the installed theme or its registration files have local changes. Save those changes in the theme repository and restore the installed version before running the command again.
+The first command updates the local theme and its registration; the second rebuilds and recreates the frontend container. The update validates the source and replaces the entire installed theme, discarding local changes there. Changes to registration files still stop the update.
 
 The script generates Dockerfile overrides in `.docker-build/` instead of editing the cloned upstream repositories in place.
 

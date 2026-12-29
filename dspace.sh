@@ -252,8 +252,8 @@ apply_frontend_theme() {
         echo "Error: finish the active deployment action before applying a theme."
         exit 1
     fi
+    require_env DSPACE_FRONTEND_THEME_REPO
     if [ ! -f .dspace-themes/applied.json ]; then
-        require_env DSPACE_FRONTEND_THEME_REPO
         clone_frontend
     fi
     python3 "$FRONTEND_THEME_SCRIPT" apply "${DSPACE_FRONTEND_THEME_REPO:-}"
@@ -672,8 +672,8 @@ show_help() {
     echo "  stop [backend|frontend]     Stop running containers"
     echo "           Without a component, these commands act on the full environment."
     echo "  health    Check whether Solr, DB, Server, and UI are healthy"
-    echo "  apply-theme  Install the external Git theme in the frontend (runs once)"
-    echo "  update-theme Download and apply the latest external Git theme"
+    echo "  apply-theme  Install the external theme in the frontend (runs once)"
+    echo "  update-theme Replace the installed theme with its configured source"
     echo "  clean-migration  Remove temporary migration files after a successful migration"
     echo "  help      Show this help message"
     exit "$exit_code"

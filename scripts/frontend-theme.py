@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Register a Git theme in a local DSpace Angular 10 checkout."""
+"""Register a local or Git theme in a DSpace Angular checkout."""
 
 import fcntl
 import hashlib
@@ -22,21 +22,42 @@ def git(*args):
     subprocess.run(["git", *args], check=True)
 
 
-def download(url):
-    name = re.split(r"[/\\:]", url.rstrip("/"))[-1].removesuffix(".git")
-    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", name) or name in {"custom", "dspace"}:
-        raise ValueError("Use a distinct theme repository name with lowercase letters, digits, hyphens or underscores.")
+def validate_theme(path):
+    theme_files(path)
+    for required in ("eager-theme-components.ts", "styles/theme.scss", "lazy-listable-components.ts"):
+        if not (path / required).is_file():
+            raise ValueError(f"Invalid DSpace theme in {path}: missing {required}.")
 
-    checkout = CACHE / hashlib.sha256(url.encode()).hexdigest() / name
-    checkout.parent.mkdir(parents=True, exist_ok=True)
-    if checkout.exists():
-        if not (checkout / ".git").is_dir():
-            raise ValueError(f"Invalid theme checkout: {checkout}")
-        if subprocess.check_output(["git", "-C", str(checkout), "status", "--porcelain"]):
-            raise ValueError(f"Commit or stash the changes in {checkout} before updating the theme.")
-        git("-C", str(checkout), "pull", "--ff-only", "origin")
+
+def source_theme(source):
+    path = Path(source).expanduser()
+    is_git_url = bool(re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", source) or
+                      re.match(r"^[^/\\]+@[^:]+:", source))
+    if not is_git_url:
+        if not path.is_dir():
+            raise ValueError(f"Theme directory does not exist: {path}")
+        path = path.resolve()
+        name = path.name
     else:
-        git("clone", "--", url, str(checkout))
+        name = re.split(r"[/\\:]", source.rstrip("/"))[-1].removesuffix(".git")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", name) or name in {"custom", "dspace"}:
+        raise ValueError("Use a distinct theme directory or repository name with lowercase letters, digits, hyphens or underscores.")
+    if not is_git_url:
+        validate_theme(path)
+        return path
+
+    parent = CACHE / hashlib.sha256(source.encode()).hexdigest()
+    parent.mkdir(parents=True, exist_ok=True)
+    checkout = parent / name
+    with tempfile.TemporaryDirectory(dir=parent, prefix=".download-") as work:
+        staged = Path(work) / name
+        git("clone", "--", source, str(staged))
+        validate_theme(staged)
+        if checkout.exists() or checkout.is_symlink():
+            if checkout.is_symlink() or not checkout.is_dir():
+                raise ValueError(f"Invalid theme checkout: {checkout}")
+            shutil.rmtree(checkout)
+        staged.rename(checkout)
     return checkout
 
 
@@ -49,6 +70,8 @@ def theme_files(path):
         raise ValueError(f"Invalid theme directory: {path}")
     files = {}
     for entry in path.rglob("*"):
+        if ".git" in entry.relative_to(path).parts:
+            continue
         if entry.is_symlink():
             raise ValueError(f"Theme files must be regular files or directories: {entry}")
         if entry.is_file():
@@ -147,12 +170,12 @@ def registered_files(checkout, originals):
     return files
 
 
-def installed():
+def installed(discard_theme_changes=False):
     if not STATE.exists():
         return None, {}
     state = json.loads(STATE.read_text())
     folder = FRONTEND / "src/themes" / Path(state["checkout"]).name
-    if theme_files(folder) != state["theme_files"]:
+    if not discard_theme_changes and theme_files(folder) != state["theme_files"]:
         raise ValueError(f"Local changes found in {folder}. Save them in the theme repository before continuing.")
     originals = {}
     for filename, info in state["files"].items():
@@ -181,19 +204,14 @@ def write(path, content):
             temporary.unlink(missing_ok=True)
 
 
-def install(checkout):
-    state, originals = installed()
+def install(checkout, discard_theme_changes=False):
+    validate_theme(checkout)
+    state, originals = installed(discard_theme_changes)
     name = checkout.name
     destination = FRONTEND / "src/themes" / name
     old_destination = FRONTEND / "src/themes" / Path(state["checkout"]).name if state else None
     if destination != old_destination and (destination.exists() or destination.is_symlink()):
         raise ValueError(f"The frontend already contains {destination}.")
-
-    for required in ("eager-theme-components.ts", "styles/theme.scss", "lazy-listable-components.ts"):
-        if required == "lazy-listable-components.ts" and not (FRONTEND / "src/themes/themes-listable-components.ts").exists():
-            continue
-        if not (checkout / required).is_file():
-            raise ValueError(f"The theme is missing {required}.")
 
     files = registered_files(checkout, {path: data or b"" for path, data in originals.items()})
     previous = {path: path.read_bytes() if path.exists() else None for path in originals.keys() | files.keys()}
@@ -269,16 +287,17 @@ def main():
     with (CACHE / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if action == "apply":
+            checkout = source_theme(args[0])
             if STATE.is_file():
                 state = json.loads(STATE.read_text())
                 print(f"{Path(state['checkout']).name} is already installed.")
             else:
-                install(download(args[0]))
+                install(checkout)
         elif action == "update":
             if not STATE.is_file():
                 raise ValueError("No theme is installed. Run apply-theme first.")
-            installed()
-            install(download(args[0]))
+            installed(discard_theme_changes=True)
+            install(source_theme(args[0]), discard_theme_changes=True)
         elif action == "detach":
             detach()
         elif action == "restore":

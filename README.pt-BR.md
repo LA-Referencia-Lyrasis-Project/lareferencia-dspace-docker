@@ -176,9 +176,9 @@ Os comandos `update`, `rebuild`, `restart`, `start` e `stop` aceitam opcionalmen
 
 ### Tema externo do frontend
 
-Defina `DSPACE_FRONTEND_THEME_REPO` no `.env` com a URL Git do tema. A raiz
-do repositório deve conter `eager-theme-components.ts`,
-`lazy-listable-components.ts` e `styles/theme.scss`. Use no repositório o
+Defina `DSPACE_FRONTEND_THEME_REPO` no `.env` com a URL Git ou o caminho de uma pasta local do tema (relativo à raiz deste projeto ou absoluto). A raiz
+da pasta ou do repositório deve conter `eager-theme-components.ts`,
+`lazy-listable-components.ts` e `styles/theme.scss`. Use na pasta ou no repositório o
 mesmo nome do tema, com letras minúsculas, números, hífens ou underscores.
 Para configurar um favicon, inclua-o em `assets/images/favicons/` com o nome
 `favicon.png`, `favicon.svg` ou `favicon.ico`.
@@ -188,7 +188,7 @@ Para configurar um favicon, inclua-o em `assets/images/favicons/` com o nome
 ./dspace.sh rebuild frontend
 ```
 
-O primeiro comando usa Python 3.9 ou superior. Ele baixa o tema para
+O primeiro comando usa Python 3.9 ou superior. Ele valida a estrutura, baixa temas Git para
 `.dspace-themes/`, copia os arquivos para `dspace-angular/src/themes/` e
 define o tema global nas configurações YAML. Nas próximas execuções,
 `apply-theme` só informa que o tema já está instalado.
@@ -197,7 +197,7 @@ Para personalizar o tema, edite a cópia em
 `dspace-angular/src/themes/<nome-do-tema>/` e execute
 `./dspace.sh rebuild frontend`. O build usa os arquivos locais do tema.
 
-Para baixar e aplicar a versão mais recente do repositório configurado em
+Para aplicar novamente o conteúdo da fonte configurada em
 `DSPACE_FRONTEND_THEME_REPO`, execute:
 
 ```bash
@@ -205,11 +205,7 @@ Para baixar e aplicar a versão mais recente do repositório configurado em
 ./dspace.sh rebuild frontend
 ```
 
-O primeiro comando atualiza os arquivos locais e o registro do tema; o segundo
-reconstrói e recria o contêiner. Se a cópia instalada do tema ou os arquivos
-de registro tiverem alterações locais, a atualização é interrompida. Salve
-essas alterações no repositório do tema e restaure a versão instalada antes
-de executar o comando novamente.
+O primeiro comando valida a fonte e substitui toda a cópia instalada, descartando suas alterações locais; o segundo reconstrói e recria o contêiner. Alterações nos arquivos de registro continuam impedindo a atualização.
 
 O frontend usa um cache persistente do Angular no BuildKit para acelerar
 recompilações. O primeiro build preenche esse cache; os seguintes podem
